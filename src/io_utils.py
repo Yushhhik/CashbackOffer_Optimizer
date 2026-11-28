@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import json
 
@@ -108,6 +107,37 @@ def load_data():
         "mcc_catalog": load_mcc_catalog(),
         "rules": load_rules(),
     }
+
+
+def iter_transaction_chunks(chunksize=250_000):
+    columns = [
+        "user_id",
+        "category_id",
+        "ts",
+        "amount_rub",
+        "cashback_rub",
+        "error",
+    ]
+
+    for chunk in load_transactions(
+        chunksize=chunksize,
+        usecols=columns
+    ):
+        chunk["month"] = chunk["ts"].str.slice(0, 7)
+        chunk["year"] = chunk["ts"].str.slice(0, 4).astype(int)
+
+        yield chunk
+
+
+def clean_transactions(df):
+    mask = (
+        df["error"]
+        .fillna("")
+        .str.strip()
+        .eq("")
+    )
+
+    return df.loc[mask].copy()
 
 
 if __name__ == "__main__":
