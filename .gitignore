@@ -1,19 +1,29 @@
+# PyCharm
 .idea/
 *.iml
 
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# Virtual environment
 .venv/
 venv/
 env/
 
+# Data
 data/raw/
+data/processed/
 data/*.csv
-!submission.csv
+*.zip
 
+# Results
+outputs/
+submission.csv
+
+# Secrets and logs
 .env
 *.log

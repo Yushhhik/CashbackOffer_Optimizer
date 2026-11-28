@@ -1,0 +1,35 @@
+
+x-common: &common
+  build: .
+  image: cashback-team:latest
+  user: "${UID:-1000}:${GID:-1000}"
+  volumes:
+    - ./data:/app/data
+    - ./output:/app/output
+    - ./config.yaml:/app/config.yaml:ro
+
+services:
+  pipeline:
+    <<: *common
+
+  features:          
+    <<: *common
+    command: ["python", "scripts/build_features.py"]
+
+  submission:        
+    <<: *common
+    command: ["python", "scripts/generate_submission.py"]
+
+  validate:         
+    <<: *common
+    command: ["python", "scripts/validate_submission.py"]
+
+  synth:
+    <<: *common
+    command: ["python", "scripts/make_synthetic_data.py", "--users", "2000"]
+    profiles: ["tools"]
+
+  test:
+    <<: *common
+    command: ["python", "-m", "pytest", "-q"]
+    profiles: ["tools"]
