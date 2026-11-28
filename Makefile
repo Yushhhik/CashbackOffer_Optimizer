@@ -1,17 +1,20 @@
+STRATEGY ?= balanced
 
-.PHONY: build run features submission validate test local-run local-test clean
+.PHONY: build run inference features submission validate test local-run local-inference local-test clean
 
 build:
 	docker compose build
 
 run:
-	docker compose run --rm pipeline
+	docker compose run --rm pipeline python -m scripts.run_pipeline --mode full --strategy $(STRATEGY)
+
+inference:
+	docker compose run --rm inference python -m scripts.run_pipeline --mode inference --strategy $(STRATEGY)
 
 features:
 	docker compose run --rm features
 
-submission:
-	docker compose run --rm submission
+submission: inference
 
 validate:
 	docker compose run --rm validate
@@ -20,11 +23,13 @@ test:
 	docker compose run --rm test
 
 local-run:
-	python scripts/generate_submission.py
-	python scripts/validate_submission.py
+	python -m scripts.run_pipeline --mode full --strategy $(STRATEGY)
+
+local-inference:
+	python -m scripts.run_pipeline --mode inference --strategy $(STRATEGY)
 
 local-test:
-	python -m pytest -q
+	python -m pytest tests -q
 
 clean:
-	rm -rf output/* .pytest_cache
+	rm -rf .pytest_cache

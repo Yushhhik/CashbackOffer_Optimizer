@@ -1,5 +1,6 @@
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,7 +32,13 @@ def main():
 
     parser.add_argument(
         "--strategy",
-        choices=["balanced", "bank_score", "uplift_balanced", "max_score", "max_profit"],
+        choices=[
+            "balanced",
+            "bank_score",
+            "uplift_balanced",
+            "max_score",
+            "max_profit"
+        ],
         default=None
     )
 
@@ -73,7 +80,13 @@ def main():
             "Запустите pipeline в режиме full."
         )
 
-    run("-m", "scripts.build_final_segments", "--strategy", strategy)
+    run(
+        "-m",
+        "scripts.build_final_segments",
+        "--strategy",
+        strategy
+    )
+
     assignment = f"final_segments/{strategy}.parquet"
 
     run(
@@ -87,7 +100,12 @@ def main():
         assignment
     )
 
-    run("-m", "scripts.validate_submission", "--assignment", assignment)
+    run(
+        "-m",
+        "scripts.validate_submission",
+        "--assignment",
+        assignment
+    )
 
     run(
         "scripts/check_submission.py",
@@ -144,12 +162,32 @@ def main():
         f"{report['expected_score']:,.2f} руб."
     )
 
-    archive = cfg.out_path("submission_file").parent / "strategies" / strategy
-    archive.mkdir(parents=True, exist_ok=True)
-    import shutil
-    shutil.copy2(cfg.out_path("submission_file"), archive / "submission.csv")
-    shutil.copy2(cfg.out_path("report_file"), archive / "report.json")
-    shutil.copy2(cfg.processed_dir() / assignment, archive / "assignment.parquet")
+    archive = (
+        cfg.out_path("submission_file").parent
+        / "strategies"
+        / strategy
+    )
+
+    archive.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    shutil.copyfile(
+        cfg.out_path("submission_file"),
+        archive / "submission.csv"
+    )
+
+    shutil.copyfile(
+        cfg.out_path("report_file"),
+        archive / "report.json"
+    )
+
+    shutil.copyfile(
+        cfg.processed_dir() / assignment,
+        archive / "assignment.parquet"
+    )
+
     print("Результаты стратегии:", archive)
     print("\nPipeline успешно завершён")
 
