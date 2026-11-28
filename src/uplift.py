@@ -828,3 +828,61 @@ class CatBoostSLearner:
             "importance",
             ascending=False
         )
+
+
+from src.recent_features import (
+    RECENT_FEATURE_COLUMNS,
+)
+
+from src.behavioral_features import (
+    BEHAVIORAL_FEATURE_COLUMNS,
+)
+
+from src.response_features import (
+    RESPONSE_FEATURE_COLUMNS,
+)
+
+from src.seasonal_features import (
+    SEASONAL_FEATURE_COLUMNS,
+)
+
+
+class SLearnerV3(SLearnerV2):
+    def __init__(self):
+        super().__init__()
+
+        self.features = (
+            FEATURE_COLUMNS
+            + RECENT_FEATURE_COLUMNS
+            + BEHAVIORAL_FEATURE_COLUMNS
+            + RESPONSE_FEATURE_COLUMNS
+            + SEASONAL_FEATURE_COLUMNS
+        )
+
+        self.features = [
+            column
+            for column in self.features
+            if column != "is_december"
+        ]
+
+
+class CustomSLearner(SLearnerV2):
+    def __init__(self, extra_features=None):
+        super().__init__()
+
+        self.features = (
+            FEATURE_COLUMNS
+            + RECENT_FEATURE_COLUMNS
+            + list(extra_features or [])
+        )
+
+        self.features = list(
+            dict.fromkeys(self.features)
+        )
+
+        self.features = [
+            column
+            for column in self.features
+            if column != "is_december"
+        ]
+
