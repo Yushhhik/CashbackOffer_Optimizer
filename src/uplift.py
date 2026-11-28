@@ -343,3 +343,488 @@ def predict_uplift(model, prediction_data):
     )
 
     return result
+
+
+
+class TLearner:
+    def __init__(self):
+        self.models = {}
+        self.features = [
+            column for column in FEATURE_COLUMNS
+            if column != "rate_pct"
+        ]
+
+    def fit(self, df):
+        self.models = {}
+
+        for rate in sorted(df["rate_pct"].unique()):
+            subset = df.loc[df["rate_pct"] == rate]
+
+            if rate == 0:
+                model = LGBMRegressor(
+                    objective="regression",
+                    n_estimators=350,
+                    learning_rate=0.05,
+                    num_leaves=31,
+                    max_depth=7,
+                    min_child_samples=100,
+                    subsample=0.85,
+                    subsample_freq=1,
+                    colsample_bytree=0.85,
+                    reg_alpha=0.1,
+                    reg_lambda=1.0,
+                    random_state=42,
+                    n_jobs=4,
+                    verbosity=-1,
+                )
+            else:
+                model = LGBMRegressor(
+                    objective="regression",
+                    n_estimators=200,
+                    learning_rate=0.03,
+                    num_leaves=15,
+                    max_depth=4,
+                    min_child_samples=40,
+                    subsample=0.85,
+                    subsample_freq=1,
+                    colsample_bytree=0.85,
+                    reg_alpha=1.0,
+                    reg_lambda=5.0,
+                    random_state=42,
+                    n_jobs=4,
+                    verbosity=-1,
+                )
+
+            model.fit(
+                subset[self.features],
+                subset["target_spend"],
+                categorical_feature=["category_id"]
+            )
+
+            self.models[int(rate)] = model
+
+            print(
+                f"T-Learner: ставка {rate}%, "
+                f"обучено на {len(subset):,} строках"
+            )
+
+        return self
+
+    def predict(self, df):
+        predictions = np.zeros(len(df))
+
+        for rate in df["rate_pct"].unique():
+            if int(rate) not in self.models:
+                raise ValueError(
+                    f"Нет модели для ставки {rate}%"
+                )
+
+            mask = df["rate_pct"].eq(rate).to_numpy()
+
+            predictions[mask] = self.models[int(rate)].predict(
+                df.loc[mask, self.features]
+            )
+
+        return np.maximum(predictions, 0)
+
+
+
+class ResidualLearner:
+    def __init__(self):
+        self.control_features = [
+            column for column in FEATURE_COLUMNS
+            if column != "rate_pct"
+        ]
+
+        self.control_model = LGBMRegressor(
+            objective="regression",
+            n_estimators=350,
+            learning_rate=0.05,
+            num_leaves=31,
+            max_depth=7,
+            min_child_samples=100,
+            subsample=0.85,
+            subsample_freq=1,
+            colsample_bytree=0.85,
+            reg_alpha=0.1,
+            reg_lambda=1.0,
+            random_state=42,
+            n_jobs=4,
+            verbosity=-1,
+        )
+
+        self.effect_model = LGBMRegressor(
+            objective="regression",
+            n_estimators=250,
+            learning_rate=0.03,
+            num_leaves=15,
+            max_depth=5,
+            min_child_samples=50,
+            subsample=0.85,
+            subsample_freq=1,
+            colsample_bytree=0.85,
+            reg_alpha=1.0,
+            reg_lambda=5.0,
+            random_state=42,
+            n_jobs=4,
+            verbosity=-1,
+        )
+
+    def fit(self, df):
+        control = df.loc[
+            df["rate_pct"] == 0
+        ].copy()
+
+        treated = df.loc[
+            df["rate_pct"] > 0
+        ].copy()
+
+        self.control_model.fit(
+            control[self.control_features],
+            control["target_spend"],
+            categorical_feature=["category_id"]
+        )
+
+        control_predictions = np.maximum(
+            self.control_model.predict(
+                treated[self.control_features]
+            ),
+            0
+        )
+
+        treated["effect_target"] = (
+            treated["target_spend"]
+            - control_predictions
+        )
+
+        self.effect_model.fit(
+            treated[FEATURE_COLUMNS],
+            treated["effect_target"],
+            categorical_feature=["category_id"]
+        )
+
+        return self
+
+    def predict(self, df):
+        predictions = np.maximum(
+            self.control_model.predict(
+                df[self.control_features]
+            ),
+            0
+        )
+
+        mask = df["rate_pct"].gt(0).to_numpy()
+
+        if mask.any():
+            effect = self.effect_model.predict(
+                df.loc[mask, FEATURE_COLUMNS]
+            )
+
+            predictions[mask] += effect
+
+        return np.maximum(predictions, 0)
+
+
+
+class XLearner:
+    def __init__(self):
+        self.features = [
+            column for column in FEATURE_COLUMNS
+            if column != "rate_pct"
+        ]
+
+        self.control_model = None
+        self.effect_models_control = {}
+        self.effect_models_treated = {}
+        self.category_weights = {}
+        self.default_weights = {}
+
+    def make_model(self, large_group=False):
+        return LGBMRegressor(
+            objective="regression",
+            n_estimators=350 if large_group else 200,
+            learning_rate=0.05 if large_group else 0.03,
+            num_leaves=31 if large_group else 15,
+            max_depth=7 if large_group else 4,
+            min_child_samples=100 if large_group else 40,
+            subsample=0.85,
+            subsample_freq=1,
+            colsample_bytree=0.85,
+            reg_alpha=0.1 if large_group else 1.0,
+            reg_lambda=1.0 if large_group else 5.0,
+            random_state=42,
+            n_jobs=4,
+            verbosity=-1,
+        )
+
+    def fit(self, df):
+        from src.io_utils import load_categories
+
+        self.effect_models_control = {}
+        self.effect_models_treated = {}
+        self.category_weights = {}
+        self.default_weights = {}
+
+        categories = load_categories()
+
+        control = df.loc[df["rate_pct"] == 0].copy()
+
+        self.control_model = self.make_model(
+            large_group=True
+        )
+
+        self.control_model.fit(
+            control[self.features],
+            control["target_spend"],
+            categorical_feature=["category_id"]
+        )
+
+        rates = sorted(
+            df.loc[df["rate_pct"] > 0, "rate_pct"].unique()
+        )
+
+        for rate in rates:
+            rate = int(rate)
+
+            eligible_ids = categories.loc[
+                categories["eligible"].eq(1)
+                & categories["r_max_pct"].ge(rate),
+                "category_id"
+            ]
+
+            control_subset = control.loc[
+                control["category_id"].isin(eligible_ids)
+            ].copy()
+
+            treated = df.loc[
+                df["rate_pct"].eq(rate)
+                & df["category_id"].isin(eligible_ids)
+            ].copy()
+
+            if control_subset.empty or treated.empty:
+                raise ValueError(
+                    f"Недостаточно данных для ставки {rate}%"
+                )
+
+            treated_model = self.make_model()
+
+            treated_model.fit(
+                treated[self.features],
+                treated["target_spend"],
+                categorical_feature=["category_id"]
+            )
+
+            predicted_control = np.maximum(
+                self.control_model.predict(
+                    treated[self.features]
+                ),
+                0
+            )
+
+            predicted_treated = np.maximum(
+                treated_model.predict(
+                    control_subset[self.features]
+                ),
+                0
+            )
+
+            treated_effect = (
+                treated["target_spend"].to_numpy()
+                - predicted_control
+            )
+
+            control_effect = (
+                predicted_treated
+                - control_subset["target_spend"].to_numpy()
+            )
+
+            effect_model_treated = self.make_model()
+
+            effect_model_treated.fit(
+                treated[self.features],
+                treated_effect,
+                categorical_feature=["category_id"]
+            )
+
+            effect_model_control = self.make_model(
+                large_group=True
+            )
+
+            effect_model_control.fit(
+                control_subset[self.features],
+                control_effect,
+                categorical_feature=["category_id"]
+            )
+
+            control_counts = (
+                control_subset.groupby("category_id").size()
+            )
+
+            treated_counts = (
+                treated.groupby("category_id")
+                .size()
+                .reindex(control_counts.index, fill_value=0)
+            )
+
+            weights = (
+                (treated_counts + 1)
+                / (treated_counts + control_counts + 2)
+            )
+
+            self.effect_models_control[rate] = (
+                effect_model_control
+            )
+
+            self.effect_models_treated[rate] = (
+                effect_model_treated
+            )
+
+            self.category_weights[rate] = weights
+
+            self.default_weights[rate] = (
+                len(treated)
+                / (len(treated) + len(control_subset))
+            )
+
+            print(
+                f"X-Learner: ставка {rate}%, "
+                f"control={len(control_subset):,}, "
+                f"treated={len(treated):,}, "
+                f"weight={self.default_weights[rate]:.4f}"
+            )
+
+        return self
+
+    def predict(self, df):
+        predictions = np.maximum(
+            self.control_model.predict(
+                df[self.features]
+            ),
+            0
+        )
+
+        for rate in df["rate_pct"].unique():
+            rate = int(rate)
+
+            if rate == 0:
+                continue
+
+            if rate not in self.effect_models_treated:
+                raise ValueError(
+                    f"Нет X-Learner для ставки {rate}%"
+                )
+
+            mask = df["rate_pct"].eq(rate).to_numpy()
+
+            subset = df.loc[mask]
+
+            effect_control = (
+                self.effect_models_control[rate]
+                .predict(subset[self.features])
+            )
+
+            effect_treated = (
+                self.effect_models_treated[rate]
+                .predict(subset[self.features])
+            )
+
+            weights = (
+                subset["category_id"]
+                .map(self.category_weights[rate])
+                .fillna(self.default_weights[rate])
+                .to_numpy()
+            )
+
+            effect = (
+                weights * effect_control
+                + (1 - weights) * effect_treated
+            )
+
+            predictions[mask] += effect
+
+        return np.maximum(predictions, 0)
+
+
+
+class SLearnerV2(SLearner):
+    def __init__(self):
+        super().__init__()
+
+        from src.recent_features import RECENT_FEATURE_COLUMNS
+
+        self.features = (
+            FEATURE_COLUMNS + RECENT_FEATURE_COLUMNS
+        )
+
+    def fit(self, df):
+        self.model.fit(
+            df[self.features],
+            df["target_spend"],
+            categorical_feature=["category_id"]
+        )
+
+        return self
+
+    def predict(self, df):
+        predictions = self.model.predict(
+            df[self.features]
+        )
+
+        return np.maximum(predictions, 0)
+
+    def feature_importance(self):
+        return pd.DataFrame({
+            "feature": self.features,
+            "importance": self.model.booster_
+            .feature_importance(importance_type="gain")
+        }).sort_values(
+            "importance",
+            ascending=False
+        )
+
+
+class CatBoostSLearner:
+    def __init__(self):
+        from catboost import CatBoostRegressor
+        from src.recent_features import RECENT_FEATURE_COLUMNS
+
+        self.features = (
+            FEATURE_COLUMNS + RECENT_FEATURE_COLUMNS
+        )
+
+        self.model = CatBoostRegressor(
+            loss_function="RMSE",
+            iterations=500,
+            learning_rate=0.05,
+            depth=6,
+            l2_leaf_reg=5,
+            random_seed=42,
+            thread_count=4,
+            verbose=False,
+            allow_writing_files=False
+        )
+
+    def fit(self, df):
+        self.model.fit(
+            df[self.features],
+            df["target_spend"],
+            cat_features=["category_id"]
+        )
+
+        return self
+
+    def predict(self, df):
+        predictions = self.model.predict(
+            df[self.features]
+        )
+
+        return np.maximum(predictions, 0)
+
+    def feature_importance(self):
+        return pd.DataFrame({
+            "feature": self.features,
+            "importance": self.model.get_feature_importance()
+        }).sort_values(
+            "importance",
+            ascending=False
+        )
