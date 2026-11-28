@@ -1,45 +1,60 @@
+x-common: &common
+  build: .
+  image: cashback-team:latest
+  volumes:
+    - ./data:/app/data
+    - ./output:/app/output
+    - ./config.yaml:/app/config.yaml:ro
 
 services:
   pipeline:
-    build: .
-    image: cashback-team:latest
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config.yaml:/app/config.yaml:ro
+    <<: *common
+    command:
+      - python
+      - -m
+      - scripts.run_pipeline
+      - --mode
+      - full
+
+  inference:
+    <<: *common
+    command:
+      - python
+      - -m
+      - scripts.run_pipeline
+      - --mode
+      - inference
 
   features:
-    build: .
-    image: cashback-team:latest
-    command: ["python", "scripts/build_features.py"]
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config.yaml:/app/config.yaml:ro
+    <<: *common
+    command:
+      - python
+      - -m
+      - scripts.build_features
 
   submission:
-    build: .
-    image: cashback-team:latest
-    command: ["python", "scripts/generate_submission.py"]
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config.yaml:/app/config.yaml:ro
+    <<: *common
+    command:
+      - python
+      - -m
+      - scripts.run_pipeline
+      - --mode
+      - inference
 
   validate:
-    build: .
-    image: cashback-team:latest
-    command: ["python", "scripts/validate_submission.py"]
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config.yaml:/app/config.yaml:ro
+    <<: *common
+    command:
+      - python
+      - scripts/check_submission.py
+      - output/submission.csv
+      - --data
+      - data/raw
 
   test:
-    build: .
-    image: cashback-team:latest
-    command: ["python", "-m", "pytest", "-q"]
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config.yaml:/app/config.yaml:ro
+    <<: *common
+    command:
+      - python
+      - -m
+      - pytest
+      - tests
+      - -q
