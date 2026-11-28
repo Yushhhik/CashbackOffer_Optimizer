@@ -95,9 +95,9 @@ avg_rate_by_cat = (
     .rename(columns={'rate_pct': 'avg_rate'})
 )
 uplift_by_cat = uplift_by_cat.merge(avg_rate_by_cat, on='category_id', how='left')
-uplift_by_cat['cashback_cost'] = uplift_by_cat['treatment_avg'] * uplift_by_cat['avg_rate'] / 100
-uplift_by_cat['total_spend'] = uplift_by_cat['treatment_avg']
-uplift_by_cat['bank_revenue'] = uplift_by_cat['total_spend'] * uplift_by_cat['m_c']
+uplift_by_cat['cashback_cost'] = uplift_by_cat['control_avg'] * uplift_by_cat['avg_rate'] / 100 * 3
+uplift_by_cat['total_spend'] = uplift_by_cat['control_avg'] + uplift_by_cat['uplift_abs']
+uplift_by_cat['bank_revenue'] = uplift_by_cat['total_spend'] * uplift_by_cat['m_c'] * 3
 uplift_by_cat['bank_profit'] = uplift_by_cat['bank_revenue'] - uplift_by_cat['cashback_cost']
 uplift_by_cat['roi'] = uplift_by_cat['bank_profit'] / uplift_by_cat['cashback_cost'] * 100
 uplift_by_cat = uplift_by_cat.sort_values('roi', ascending=False)

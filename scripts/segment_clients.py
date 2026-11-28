@@ -168,8 +168,8 @@ avg_rate = (
 
 uplift_seg_cat = uplift_seg_cat.merge(avg_rate, on=['cluster', 'category_id'], how='left')
 uplift_seg_cat['avg_rate'] = uplift_seg_cat['avg_rate'].fillna(3)
-uplift_seg_cat['cashback_cost'] = uplift_seg_cat['treatment'] * uplift_seg_cat['avg_rate'] / 100 * 3
-uplift_seg_cat['bank_revenue'] = uplift_seg_cat['treatment'] * uplift_seg_cat['m_c'] * 3
+uplift_seg_cat['cashback_cost'] = uplift_seg_cat['control'] * uplift_seg_cat['avg_rate'] / 100 * 3
+uplift_seg_cat['bank_revenue'] = (uplift_seg_cat['control'] + uplift_seg_cat['uplift_abs']) * uplift_seg_cat['m_c'] * 3
 uplift_seg_cat['bank_profit'] = uplift_seg_cat['bank_revenue'] - uplift_seg_cat['cashback_cost']
 uplift_seg_cat['roi'] = uplift_seg_cat['bank_profit'] / uplift_seg_cat['cashback_cost'] * 100
 
