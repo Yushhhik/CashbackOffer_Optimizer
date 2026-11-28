@@ -2,6 +2,10 @@ numpy>=1.26
 pandas>=2.1
 pyyaml>=6.0
 pyarrow>=14.0
+streamlit>=1.49
+plotly>=5.20
+scikit-learn>=1.4
+lightgbm>=4.3
 pytest>=8.0
 scipy>=1.11
 scikit-learn

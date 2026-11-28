@@ -28,3 +28,6 @@ submission.csv
 
 .env
 *.log
+
+.DS_Store
+**/.DS_Store

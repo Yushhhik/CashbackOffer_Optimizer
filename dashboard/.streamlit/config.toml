@@ -1,0 +1,7 @@
+[theme]
+base = "light"
+primaryColor = "#E9A6BF"              # нежно-розовый акцент
+backgroundColor = "#FFFFFF"           # белый фон
+secondaryBackgroundColor = "#FFF3D6"  # светлый сливочный
+textColor = "#55434B"                 # мягкий тёмно-сливовый текст
+font = "sans serif"
