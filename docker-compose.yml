@@ -1,35 +1,45 @@
 
-x-common: &common
-  build: .
-  image: cashback-team:latest
-  user: "${UID:-1000}:${GID:-1000}"
-  volumes:
-    - ./data:/app/data
-    - ./output:/app/output
-    - ./config.yaml:/app/config.yaml:ro
-
 services:
   pipeline:
-    <<: *common
+    build: .
+    image: cashback-team:latest
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./config.yaml:/app/config.yaml:ro
 
-  features:          
-    <<: *common
+  features:
+    build: .
+    image: cashback-team:latest
     command: ["python", "scripts/build_features.py"]
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./config.yaml:/app/config.yaml:ro
 
-  submission:        
-    <<: *common
+  submission:
+    build: .
+    image: cashback-team:latest
     command: ["python", "scripts/generate_submission.py"]
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./config.yaml:/app/config.yaml:ro
 
-  validate:         
-    <<: *common
+  validate:
+    build: .
+    image: cashback-team:latest
     command: ["python", "scripts/validate_submission.py"]
-
-  synth:
-    <<: *common
-    command: ["python", "scripts/make_synthetic_data.py", "--users", "2000"]
-    profiles: ["tools"]
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./config.yaml:/app/config.yaml:ro
 
   test:
-    <<: *common
+    build: .
+    image: cashback-team:latest
     command: ["python", "-m", "pytest", "-q"]
-    profiles: ["tools"]
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./config.yaml:/app/config.yaml:ro

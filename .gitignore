@@ -1,18 +1,27 @@
+
 .idea/
 *.iml
 
 __pycache__/
 *.py[cod]
+*.pyc
 *.egg-info/
 .pytest_cache/
+
 .ipynb_checkpoints/
+
 
 .venv/
 venv/
 env/
 
-data/raw/
-data/*.csv
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+output/*
+!output/.gitkeep
 !submission.csv
 
 .env
