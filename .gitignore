@@ -11,9 +11,20 @@ __pycache__/
 venv/
 env/
 
-data/raw/
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
 data/*.csv
-!submission.csv
+artifacts/ml/
+*.parquet
+*.zip
+
+output/*
+!output/.gitkeep
+outputs/
+submission.csv
 
 .env
 *.log
