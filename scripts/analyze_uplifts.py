@@ -2,10 +2,12 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
 OUTPUT_DIR = DATA_DIR / 'uplift_results'
 OUTPUT_DIR.mkdir(exist_ok=True)
+
 plt.rcParams['figure.figsize'] = (12, 6)
 plt.rcParams['font.size'] = 12
 plt.rcParams['axes.grid'] = True
@@ -50,10 +52,6 @@ users_seg = users[['user_id', 'segment']].drop_duplicates()
 client_month_cat = client_month_cat.merge(users_seg, on='user_id', how='left')
 client_month_cat = client_month_cat.dropna(subset=['segment'])
 
-print(f"Наблюдений: {len(client_month_cat):,} | "
-      f"Treatment: {client_month_cat['treatment'].sum():,} | "
-      f"Control: {(client_month_cat['treatment'] == 0).sum():,}")
-
 uplift_by_cat = (
     client_month_cat
     .groupby(['category_id', 'treatment'])['spend']
@@ -66,12 +64,7 @@ uplift_by_cat['uplift_pct'] = uplift_by_cat['uplift_abs'] / uplift_by_cat['contr
 uplift_by_cat = uplift_by_cat.merge(cats[['category_id', 'name', 'm_c']], on='category_id')
 uplift_by_cat = uplift_by_cat.sort_values('uplift_pct', ascending=False)
 
-print("\nUplift по категориям")
-cols = ['name', 'control_avg', 'treatment_avg', 'uplift_pct', 'm_c', 'control_n', 'treatment_n']
-print(uplift_by_cat[cols].to_string())
-
 treatment_only = client_month_cat[client_month_cat['treatment'] == 1].copy()
-
 uplift_by_rate = (
     treatment_only
     .groupby('rate_pct')['spend']
@@ -79,14 +72,10 @@ uplift_by_rate = (
     .reset_index()
     .rename(columns={'spend': 'treatment_avg_by_rate'})
 )
-
 control_avg = client_month_cat[client_month_cat['treatment'] == 0]['spend'].mean()
 uplift_by_rate['control_avg'] = control_avg
 uplift_by_rate['uplift_abs'] = uplift_by_rate['treatment_avg_by_rate'] - control_avg
 uplift_by_rate['uplift_pct'] = uplift_by_rate['uplift_abs'] / control_avg * 100
-
-print("\nUplift по ставкам")
-print(uplift_by_rate.to_string(index=False))
 
 uplift_by_segment = (
     client_month_cat
@@ -98,9 +87,6 @@ uplift_by_segment.columns = ['control_avg', 'control_n', 'treatment_avg', 'treat
 uplift_by_segment['uplift_abs'] = uplift_by_segment['treatment_avg'] - uplift_by_segment['control_avg']
 uplift_by_segment['uplift_pct'] = uplift_by_segment['uplift_abs'] / uplift_by_segment['control_avg'] * 100
 
-print("\nUplift по сегментам")
-print(uplift_by_segment.to_string())
-
 avg_rate_by_cat = (
     treatment_only
     .groupby('category_id')['rate_pct']
@@ -108,18 +94,13 @@ avg_rate_by_cat = (
     .reset_index()
     .rename(columns={'rate_pct': 'avg_rate'})
 )
-
 uplift_by_cat = uplift_by_cat.merge(avg_rate_by_cat, on='category_id', how='left')
-uplift_by_cat['cashback_cost'] = uplift_by_cat['control_avg'] * uplift_by_cat['avg_rate'] / 100
-uplift_by_cat['total_spend'] = uplift_by_cat['control_avg'] + uplift_by_cat['uplift_abs']
+uplift_by_cat['cashback_cost'] = uplift_by_cat['treatment_avg'] * uplift_by_cat['avg_rate'] / 100
+uplift_by_cat['total_spend'] = uplift_by_cat['treatment_avg']
 uplift_by_cat['bank_revenue'] = uplift_by_cat['total_spend'] * uplift_by_cat['m_c']
 uplift_by_cat['bank_profit'] = uplift_by_cat['bank_revenue'] - uplift_by_cat['cashback_cost']
 uplift_by_cat['roi'] = uplift_by_cat['bank_profit'] / uplift_by_cat['cashback_cost'] * 100
 uplift_by_cat = uplift_by_cat.sort_values('roi', ascending=False)
-
-print("\nЭкономика по категориям")
-cols_econ = ['name', 'control_avg', 'uplift_abs', 'avg_rate', 'cashback_cost', 'bank_profit', 'roi']
-print(uplift_by_cat[cols_econ].to_string())
 
 fig, ax = plt.subplots(figsize=(14, 8))
 uplift_sorted = uplift_by_cat.sort_values('uplift_pct', ascending=True)
@@ -168,9 +149,10 @@ plt.close()
 uplift_by_cat.to_csv(OUTPUT_DIR / 'uplift_by_category.csv', sep=';', index=False)
 uplift_by_rate.to_csv(OUTPUT_DIR / 'uplift_by_rate.csv', sep=';', index=False)
 uplift_by_segment.to_csv(OUTPUT_DIR / 'uplift_by_segment.csv', sep=';', index=False)
+
+cols_econ = ['name', 'control_avg', 'treatment_avg', 'uplift_abs', 'avg_rate', 'cashback_cost', 'bank_profit', 'roi']
 uplift_by_cat[cols_econ].to_csv(OUTPUT_DIR / 'economics_by_category.csv', sep=';', index=False)
 
-print(f"Топ-3 по uplift: {', '.join(uplift_by_cat.head(3)['name'])}")
-print(f"Топ-3 по ROI: {', '.join(uplift_by_cat.sort_values('roi', ascending=False).head(3)['name'])}")
+print(f"Топ-3 по ROI: {', '.join(uplift_by_cat.head(3)['name'])}")
 neg_roi = uplift_by_cat[uplift_by_cat['roi'] < 0]['name'].tolist()
-print(f"Категории с отрицательным ROI ({len(neg_roi)}): {', '.join(neg_roi[:5])}{'...' if len(neg_roi) > 5 else ''}")
+print(f"Отрицательный ROI ({len(neg_roi)}): {', '.join(neg_roi[:5])}{'...' if len(neg_roi) > 5 else ''}")
