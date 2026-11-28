@@ -1,7 +1,11 @@
+
 from pathlib import Path
+from dataclasses import dataclass
 import json
 
 import pandas as pd
+
+from src.config import Config
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +25,15 @@ REQUIRED_FILES = [
 ]
 
 
+@dataclass
+class RawData:
+    users: pd.DataFrame
+    cards: pd.DataFrame
+    transactions: pd.DataFrame
+    categories: pd.DataFrame
+    offers: pd.DataFrame | None = None
+
+
 def check_data_files():
     missing_files = [
         filename
@@ -36,44 +49,33 @@ def check_data_files():
     print("Все исходные файлы найдены!")
 
 
+def read_csv(path, sep=";"):
+    path = Path(path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"Не найден файл: {path}")
+
+    return pd.read_csv(path, sep=sep, encoding="utf-8")
+
+
 def load_users():
-    return pd.read_csv(
-        RAW_DATA_DIR / "users.csv",
-        sep=";",
-        encoding="utf-8"
-    )
+    return read_csv(RAW_DATA_DIR / "users.csv")
 
 
 def load_cards():
-    return pd.read_csv(
-        RAW_DATA_DIR / "cards.csv",
-        sep=";",
-        encoding="utf-8"
-    )
+    return read_csv(RAW_DATA_DIR / "cards.csv")
 
 
 def load_categories():
-    return pd.read_csv(
-        RAW_DATA_DIR / "categories.csv",
-        sep=";",
-        encoding="utf-8"
-    )
+    return read_csv(RAW_DATA_DIR / "categories.csv")
 
 
 def load_offers():
-    return pd.read_csv(
-        RAW_DATA_DIR / "offers_log.csv",
-        sep=";",
-        encoding="utf-8"
-    )
+    return read_csv(RAW_DATA_DIR / "offers_log.csv")
 
 
 def load_mcc_catalog():
-    return pd.read_csv(
-        RAW_DATA_DIR / "mcc_catalog.csv",
-        sep=";",
-        encoding="utf-8"
-    )
+    return read_csv(RAW_DATA_DIR / "mcc_catalog.csv")
 
 
 def load_rules():
@@ -138,6 +140,96 @@ def clean_transactions(df):
     )
 
     return df.loc[mask].copy()
+
+
+def load_raw(cfg: Config):
+    sep = cfg.get("io.csv_sep", ";")
+
+    users = read_csv(cfg.raw_path("users_file"), sep)
+    cards = read_csv(cfg.raw_path("cards_file"), sep)
+    categories = read_csv(cfg.raw_path("categories_file"), sep)
+
+    transactions = pd.read_csv(
+        cfg.raw_path("transactions_file"),
+        sep=sep,
+        low_memory=False
+    )
+
+    transactions = clean_transactions(transactions)
+
+    transactions["ts"] = pd.to_datetime(
+        transactions["ts"],
+        errors="coerce"
+    )
+
+    transactions = transactions.dropna(
+        subset=["user_id", "category_id", "ts", "amount_rub"]
+    )
+
+    transactions = transactions.loc[
+        transactions["amount_rub"] > 0
+    ].copy()
+
+    offers_path = cfg.raw_path("offers_file")
+
+    offers = (
+        read_csv(offers_path, sep)
+        if offers_path.exists()
+        else None
+    )
+
+    return RawData(
+        users=users,
+        cards=cards,
+        transactions=transactions,
+        categories=categories,
+        offers=offers
+    )
+
+
+def build_eligibility(raw):
+    users = raw.users[["user_id", "segment"]].copy()
+
+    if users["user_id"].duplicated().any():
+        raise ValueError("Найдены повторяющиеся клиенты")
+
+    users["segment"] = (
+        users["segment"]
+        .fillna("unknown")
+        .astype(str)
+        .str.strip()
+        .str.lower()
+    )
+
+    return users.reset_index(drop=True)
+
+
+def write_table(df, directory, name):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+
+    path = directory / f"{name}.parquet"
+
+    df.to_parquet(path, index=False)
+
+    return path
+
+
+def read_table(directory, name):
+    directory = Path(directory)
+
+    parquet = directory / f"{name}.parquet"
+    csv = directory / f"{name}.csv"
+
+    if parquet.exists():
+        return pd.read_parquet(parquet)
+
+    if csv.exists():
+        return pd.read_csv(csv)
+
+    raise FileNotFoundError(
+        f"Не найдена таблица {name} в {directory}"
+    )
 
 
 if __name__ == "__main__":

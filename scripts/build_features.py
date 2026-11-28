@@ -1,3 +1,6 @@
+
+import pandas as pd
+
 from src.io_utils import (
     load_data,
     PROCESSED_DATA_DIR,
@@ -57,11 +60,27 @@ def main():
         rules
     )
 
+    eligibility = users[["user_id", "segment"]].copy()
+
+    eligibility["segment"] = (
+        eligibility["segment"]
+        .fillna("unknown")
+        .astype(str)
+        .str.strip()
+        .str.lower()
+    )
+
+    eligible_categories = categories.loc[
+        categories["eligible"] == 1
+    ].copy()
+
     tables = {
         "monthly_base": monthly_base,
         "monthly_spend": monthly_spend,
         "client_category_features": category_features,
         "budget": budget,
+        "eligibility": eligibility,
+        "categories": eligible_categories,
     }
 
     for name, df in tables.items():
