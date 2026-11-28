@@ -21,20 +21,21 @@ st.set_page_config(page_title="Cashback Optimizer | BI", page_icon="💳", layou
 # ===========================================================================
 # ТЕМА: белый фон, нежно-розовый и сливочно-жёлтый акценты
 # ===========================================================================
-PASTEL_PINK = "#F6C9D8"
-PASTEL_PINK_SOFT = "#FCEAF0"
-PASTEL_PINK_DEEP = "#E9A9BF"
-BUTTER_YELLOW = "#FFF1B8"
-BUTTER_YELLOW_SOFT = "#FFF9DF"
-PASTEL_MINT = "#CDE8D8"
+PASTEL_PINK = "#E9A6BF"
+PASTEL_PINK_SOFT = "#F4F4F5"
+PASTEL_PINK_DEEP = "#E9A6BF"
+BUTTER_YELLOW = "#F3D98B"
+BUTTER_YELLOW_SOFT = "#F3F4F5"
+PASTEL_MINT = "#C9CDD2"
 PASTEL_PEACH = "#F8DCCB"
 PASTEL_SKY = "#DCEAF5"
 PASTEL_CREAM = "#FFFFFF"
 PASTEL_TEXT = "#59434B"
 POSITIVE = "#9BCBB0"
 NEGATIVE = "#E6A0A8"
-PASTEL_SEQUENCE = [PASTEL_PINK, BUTTER_YELLOW, PASTEL_MINT, PASTEL_PEACH, PASTEL_SKY, PASTEL_PINK_DEEP]
-PASTEL_DIVERGING = [[0.0, "#E6A0A8"], [0.25, "#FCEAF0"], [0.5, "#FFFFFF"], [0.75, "#FFF1B8"], [1.0, "#E9A9BF"]]
+PASTEL_SEQUENCE = ["#C9CDD2", "#F3D98B", "#E9A6BF"]
+PASTEL_DIVERGING = [[0.0, "#E9A6BF"], [0.25, "#F4F4F5"], [0.5, "#FFFFFF"], [0.75, "#F3D98B"], [1.0, "#C9CDD2"]]
+PASTEL_CONTINUOUS = [[0.0, "#C9CDD2"], [0.5, "#F3D98B"], [1.0, "#E9A6BF"]]
 
 st.markdown(
     f"""
@@ -43,16 +44,23 @@ st.markdown(
     [data-testid="stHeader"] {{ background: #FFFFFF; }}
     h1, h2, h3, h4 {{ color: {PASTEL_TEXT} !important; letter-spacing: .15px; }}
     h1 {{ border-bottom: 2px solid {PASTEL_PINK}; padding-bottom: 7px; }}
-    section[data-testid="stSidebar"] {{ background: {BUTTER_YELLOW_SOFT}; border-right: 1px solid {BUTTER_YELLOW}; }}
+    section[data-testid="stSidebar"] {{ background: #F3F4F5; border-right: 1px solid #C9CDD2; }}
     section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {{ color: {PASTEL_TEXT} !important; }}
     div[data-testid="stMetric"] {{ background: {PASTEL_PINK_SOFT}; border: 1px solid {PASTEL_PINK}; border-radius: 14px; padding: 12px 16px; }}
-    div[data-testid="stMetricLabel"], div[data-testid="stMetricValue"] {{ color: {PASTEL_TEXT} !important; }}
+    div[data-testid="stMetricLabel"] {{ color: {PASTEL_TEXT} !important; }}
+    div[data-testid="stMetricValue"] {{ color: {PASTEL_TEXT} !important; font-size: clamp(1.25rem, 2.2vw, 2rem) !important; line-height: 1.2 !important; overflow-wrap: anywhere !important; white-space: normal !important; }}
+    div[data-testid="stMetric"] {{ min-width: 0 !important; }}
     .stButton > button, .stDownloadButton > button {{ background: {PASTEL_PINK}; color: {PASTEL_TEXT}; border: 1px solid {PASTEL_PINK_DEEP}; border-radius: 10px; }}
     .stButton > button:hover, .stDownloadButton > button:hover {{ background: {BUTTER_YELLOW}; color: {PASTEL_TEXT}; border-color: #E8D58A; }}
     div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {{ background: #FFFFFF !important; border: 1px solid {PASTEL_PINK} !important; border-radius: 9px !important; }}
-    div[data-baseweb="tag"] {{ background: {PASTEL_PINK} !important; color: {PASTEL_TEXT} !important; border-radius: 8px !important; }}
-    details {{ background: {BUTTER_YELLOW_SOFT}; border: 1px solid {BUTTER_YELLOW}; border-radius: 12px; padding: 6px 10px; }}
+    div[data-baseweb="tag"] {{ background: {PASTEL_PINK} !important; color: {PASTEL_TEXT} !important; border-radius: 7px !important; padding: 1px 5px !important; margin: 2px !important; font-size: 0.78rem !important; }}
+    section[data-testid="stSidebar"] div[data-baseweb="select"] {{ min-height: 36px !important; }}
+    section[data-testid="stSidebar"] .stMultiSelect {{ margin-bottom: 0.35rem !important; }}
+    section[data-testid="stSidebar"] details {{ margin: 0.25rem 0 !important; }}
+    details {{ background: #F3F4F5; border: 1px solid #C9CDD2; border-radius: 12px; padding: 6px 10px; }}
     hr {{ border-top: 1px solid {PASTEL_PINK}; }}
+    div[data-testid="stAlert"] {{ background: #F3F4F5; border-color: #C9CDD2; color: {PASTEL_TEXT}; }}
+    div[data-testid="stNotification"] {{ background: #F3F4F5; border-color: #C9CDD2; }}
     div[data-testid="stDataFrame"] {{ border: 1px solid {PASTEL_PINK}; border-radius: 12px; overflow: hidden; }}
     </style>
     """, unsafe_allow_html=True,
@@ -76,6 +84,21 @@ def number(value):
         return f"{float(value):,.0f}".replace(",", " ")
     except (TypeError, ValueError):
         return "—"
+
+
+def compact_money(value):
+    """Compact overview metric while retaining the exact value in supporting text."""
+    try:
+        if pd.isna(value):
+            return "Нет данных"
+        value = float(value)
+        if abs(value) >= 1_000_000:
+            return f"{value / 1_000_000:,.2f} млн ₽".replace(",", " ")
+        if abs(value) >= 1_000:
+            return f"{value / 1_000:,.1f} тыс. ₽".replace(",", " ")
+        return money(value)
+    except (TypeError, ValueError):
+        return "Нет данных"
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +125,21 @@ def pastel_layout(fig):
 
 def pastel(fig):
     return pastel_layout(fig)
+
+
+# Цвета показателей по знаку и сегментов по типу
+NEUTRAL = "#C9CDD2"
+SEGMENT_COLORS = {
+    "mass": NEUTRAL,
+    "affluent": "#F3D98B",
+    "premium": "#E9A6BF",
+}
+
+
+def get_sign_color(value):
+    if pd.isna(value) or value == 0:
+        return NEUTRAL
+    return POSITIVE if value > 0 else NEGATIVE
 
 
 # ---------------------------------------------------------------------------
@@ -320,22 +358,22 @@ with st.sidebar:
         label_visibility="collapsed",
     )
     st.divider()
-    st.markdown("**Фильтры**")
+    with st.expander("Фильтры", expanded=False):
+        segment_values = []
+        if "segment_id" in users.columns:
+            segment_values = sorted(users["segment_id"].dropna().astype(str).unique().tolist())
+        selected_segments = st.multiselect("Сегмент", segment_values, default=segment_values)
 
-    segment_values = []
-    if "segment_id" in users.columns:
-        segment_values = sorted(users["segment_id"].dropna().astype(str).unique().tolist())
-    selected_segments = st.multiselect("Сегмент", segment_values, default=segment_values)
+        category_options = []
+        if "category_id" in categories.columns:
+            category_options = sorted(
+                pd.to_numeric(categories["category_id"], errors="coerce").dropna().astype(int).unique().tolist()
+            )
+        selected_categories = st.multiselect("Категория", category_options, default=category_options)
 
-    category_options = []
-    if "category_id" in categories.columns:
-        category_options = sorted(
-            pd.to_numeric(categories["category_id"], errors="coerce").dropna().astype(int).unique().tolist()
-        )
-    selected_categories = st.multiselect("Категория", category_options, default=category_options)
+        rate_options = sorted(ALLOWED_RATES)
+        selected_rates = st.multiselect("Ставка кешбэка, %", rate_options, default=rate_options)
 
-    rate_options = sorted(ALLOWED_RATES)
-    selected_rates = st.multiselect("Ставка кешбэка, %", rate_options, default=rate_options)
 
     observed_months = set()
     for _df in (offers_log, uplift, submission):
@@ -348,10 +386,11 @@ with st.sidebar:
         except Exception:
             pass
     month_options = sorted(observed_months)
-    selected_months = st.multiselect(
-        "Месяц кампании", month_options, default=month_options,
-        help="Применяется к таблицам с колонкой month. Квартальный агрегат uplift нельзя достоверно разделить по месяцам."
-    )
+    with st.expander("Период кампании", expanded=False):
+        selected_months = st.multiselect(
+            "Месяцы", month_options, default=month_options,
+            help="Применяется к таблицам с колонкой month. Квартальный агрегат uplift нельзя достоверно разделить по месяцам."
+        )
 
     st.divider()
     st.markdown("**Загрузить артефакты команды**")
@@ -573,10 +612,12 @@ if page == "Overview":
             coverage_val = pd.to_numeric(pd.Series([best.get("coverage")]), errors="coerce").iloc[0]
 
     metrics = st.columns(4)
-    metrics[0].metric("Базовый месячный оборот", money(total_monthly_base))
+    metrics[0].metric("Базовый месячный оборот", compact_money(total_monthly_base), help=f"Точное значение: {money(total_monthly_base)}")
     metrics[1].metric("Клиенты в базе", number(base_clients))
-    metrics[2].metric("Ожидаемая прибыль / квартал", money(expected_profit_val))
-    metrics[3].metric("Охват назначениями", f"{coverage_val:.1%}" if pd.notna(coverage_val) else "—")
+    metrics[2].metric("Ожидаемая прибыль / квартал", money(expected_profit_val) if pd.notna(expected_profit_val) else "Нет данных")
+    metrics[3].metric("Охват назначениями", f"{coverage_val:.1%}" if pd.notna(coverage_val) else "Нет данных")
+    if comparison.empty or not {"expected_profit", "coverage"}.issubset(comparison.columns):
+        st.caption("Ожидаемая прибыль и охват не рассчитаны: в проекте отсутствует optimization_comparison.csv с expected_profit и coverage.")
     st.caption(
         f"База: {money(monthly_turnover)} в месяц · квартальный оборот: {money(quarterly_turnover)} · "
         f"доля бюджета: {budget_share:.2%}"
@@ -789,24 +830,63 @@ elif page == "Uplift Analytics":
         help="Фильтр категорий применяется к графикам uplift и ROI."
     )
 
+    # Общая логика: фильтры боковой панели и локальные фильтры Uplift Analytics
+    # работают совместно (пересечение выбранных значений). Агрегаты фильтруются
+    # только по тем полям, которые реально присутствуют в исходной таблице.
+    sidebar_segment_norm = {str(value).strip().lower() for value in selected_segments}
+    local_segment_norm = {str(value).strip().lower() for value in selected_stage3_segments}
+    active_segment_norm = sidebar_segment_norm.intersection(local_segment_norm)
+    selected_category_ids = set(selected_categories)
+    selected_rate_values = set(selected_rates)
+    selected_month_values = set(selected_months)
+
+    category_name_to_id = {}
+    if {"category_id", "category_name"}.issubset(categories.columns):
+        category_name_to_id = dict(zip(categories["category_name"].astype(str), categories["category_id"]))
+    selected_category_names = set(selected_stage3_categories)
+    local_category_ids = {category_name_to_id[name] for name in selected_category_names if name in category_name_to_id}
+    active_category_ids = selected_category_ids.intersection(local_category_ids) if selected_category_names else selected_category_ids
+
     def apply_segment_filter(df):
         if df.empty:
             return df
-        if "segment" in df.columns:
-            return df[df["segment"].astype(str).isin(selected_stage3_segments)].copy()
+        segment_col = "segment" if "segment" in df.columns else ("segment_id" if "segment_id" in df.columns else None)
+        if segment_col:
+            return df[df[segment_col].astype(str).str.strip().str.lower().isin(active_segment_norm)].copy()
         return df.copy()
 
     def apply_category_filter(df):
         if df.empty:
             return df
+        if "category_id" in df.columns:
+            return df[pd.to_numeric(df["category_id"], errors="coerce").isin(active_category_ids)].copy()
         if "name" in df.columns and selected_stage3_categories:
             return df[df["name"].astype(str).isin(selected_stage3_categories)].copy()
         return df.copy()
 
-    cat_view = apply_category_filter(apply_segment_filter(cat_df))
-    rate_view = apply_segment_filter(rate_df)
-    seg_view = apply_segment_filter(seg_df)
-    econ_view = apply_category_filter(apply_segment_filter(econ_df))
+    def apply_rate_filter(df):
+        if df.empty:
+            return df
+        rate_col = "rate_pct" if "rate_pct" in df.columns else ("rate" if "rate" in df.columns else None)
+        if rate_col:
+            return df[pd.to_numeric(df[rate_col], errors="coerce").isin(selected_rate_values)].copy()
+        return df.copy()
+
+    def apply_period_filter(df):
+        if df.empty or "month" not in df.columns:
+            return df
+        return df[df["month"].astype(str).str.slice(0, 7).isin(selected_month_values)].copy()
+
+
+    def apply_all_sidebar_filters(df):
+        return apply_period_filter(apply_rate_filter(apply_category_filter(apply_segment_filter(df))))
+
+
+
+    cat_view = apply_all_sidebar_filters(apply_category_filter(cat_df))
+    rate_view = apply_all_sidebar_filters(rate_df)
+    seg_view = apply_all_sidebar_filters(seg_df)
+    econ_view = apply_all_sidebar_filters(apply_category_filter(econ_df))
 
     expected_files = ["uplift_by_category.csv", "uplift_by_rate.csv", "uplift_by_segment.csv", "economics_by_category.csv"]
     missing = [name for name, key in zip(expected_files, ["category", "rate", "segment", "economics"]) if stage3[key].empty]
@@ -825,11 +905,13 @@ elif page == "Uplift Analytics":
 
     st.markdown("### 1. Uplift по категориям")
     if not cat_view.empty and {"name", "uplift_pct"}.issubset(cat_view.columns):
-        cat_view["_sign_color"] = np.where(cat_view["uplift_pct"] >= 0, POSITIVE, NEGATIVE)
-        fig = go.Figure(go.Bar(x=cat_view["name"], y=cat_view["uplift_pct"], marker_color=cat_view["_sign_color"],
+        category_palette = ["#C9CDD2", "#F3D98B", "#E9A6BF", "#9CCDB5", "#D8C6E8", "#F2C6A8"]
+        cat_view["_bar_color"] = cat_view["uplift_pct"].apply(get_sign_color)
+        fig = go.Figure(go.Bar(x=cat_view["name"], y=cat_view["uplift_pct"], marker_color=cat_view["_bar_color"],
                                customdata=cat_view[[c for c in ["category_id", "control_avg", "treatment_avg", "m_c"] if c in cat_view.columns]],
                                hovertemplate="%{x}<br>Uplift: %{y:.2f}%<extra></extra>"))
         fig.update_layout(title="Uplift по категориям", xaxis_title="Категория", yaxis_title="Uplift, %")
+        fig.add_hline(y=0, line_color=NEUTRAL, line_width=1)
         st.plotly_chart(pastel(fig), width="stretch")
     elif cat_df.empty:
         st.info("Ожидается uplift_by_category.csv с колонками category_id, name, control_avg, treatment_avg, uplift_pct, m_c.")
@@ -850,10 +932,12 @@ elif page == "Uplift Analytics":
 
     st.markdown("### 3. ROI по категориям")
     if not econ_view.empty and {"name", "roi"}.issubset(econ_view.columns):
-        econ_view["_sign_color"] = np.where(econ_view["roi"] >= 0, POSITIVE, NEGATIVE)
-        fig = go.Figure(go.Bar(x=econ_view["name"], y=econ_view["roi"], marker_color=econ_view["_sign_color"],
+        roi_palette = ["#C9CDD2", "#F3D98B", "#E9A6BF", "#9CCDB5", "#D8C6E8", "#F2C6A8"]
+        econ_view["_bar_color"] = econ_view["roi"].apply(get_sign_color)
+        fig = go.Figure(go.Bar(x=econ_view["name"], y=econ_view["roi"], marker_color=econ_view["_bar_color"],
                                hovertemplate="%{x}<br>ROI: %{y:.2f}%<extra></extra>"))
         fig.update_layout(title="ROI по категориям", xaxis_title="Категория", yaxis_title="ROI, %")
+        fig.add_hline(y=0, line_color=NEUTRAL, line_width=1)
         st.plotly_chart(pastel(fig), width="stretch")
         if {"name", "roi"}.issubset(econ_view.columns):
             st.dataframe(econ_view.sort_values("roi", ascending=False), width="stretch", hide_index=True)
@@ -862,18 +946,22 @@ elif page == "Uplift Analytics":
 
     st.markdown("### 4. Uplift по сегментам")
     if not seg_view.empty and {"segment", "uplift_pct"}.issubset(seg_view.columns):
-        seg_view["_sign_color"] = np.where(seg_view["uplift_pct"] >= 0, POSITIVE, NEGATIVE)
-        fig = go.Figure(go.Bar(x=seg_view["segment"], y=seg_view["uplift_pct"], marker_color=seg_view["_sign_color"],
+        segment_palette = SEGMENT_COLORS
+        seg_view["_bar_color"] = seg_view["segment"].astype(str).str.lower().map(segment_palette).fillna(NEUTRAL)
+        fig = go.Figure(go.Bar(x=seg_view["segment"], y=seg_view["uplift_pct"], marker_color=seg_view["_bar_color"],
                                hovertemplate="Сегмент: %{x}<br>Uplift: %{y:.2f}%<extra></extra>"))
         fig.update_layout(title="Uplift по клиентским сегментам", xaxis_title="Сегмент", yaxis_title="Uplift, %")
+        fig.add_hline(y=0, line_color=NEUTRAL, line_width=1)
         st.plotly_chart(pastel(fig), width="stretch")
     elif seg_df.empty:
         st.info("Ожидается uplift_by_segment.csv с колонками segment, control_avg, treatment_avg, uplift_pct.")
 
     # Честно обозначаем ограничение схемы: агрегаты без segment не могут пересчитываться фильтром сегмента.
     no_segment = [filename for filename, df in [("uplift_by_category.csv", cat_df), ("uplift_by_rate.csv", rate_df), ("economics_by_category.csv", econ_df)] if not df.empty and "segment" not in df.columns]
-    if no_segment:
-        st.warning("Фильтр сегмента не может менять данные в " + ", ".join(no_segment) + ": в этих таблицах нет колонки segment. Сейчас они показывают общий агрегат. Чтобы все графики действительно фильтровались по сегменту, аналитик должен добавить segment и строки mass / affluent / premium в эти CSV.")
+    # Показываем предупреждение только если пользователь действительно выбрал подмножество сегментов.
+    # При выборе всех сегментов агрегаты без segment остаются корректными общими данными.
+    if no_segment and set(selected_stage3_segments) != set(available_segments):
+        st.warning("Фильтр сегмента не может менять данные в " + ", ".join(no_segment) + ": в этих таблицах нет колонки segment. Они показывают общий агрегат. Для сегментной фильтрации аналитик должен добавить segment и отдельные строки mass / affluent / premium в эти CSV.")
 
     if not all(stage3[k].empty for k in stage3):
         with st.expander("Проверить исходные таблицы этапа 3"):
@@ -1095,11 +1183,16 @@ elif page == "Optimization & Economics":
                 "Доп. оборот, ₽", "Кешбэк за 3 мес., ₽", "Маржа банка, ₽"
             ]]
             st.dataframe(business, width="stretch", hide_index=True)
+            # Кешбэк-ставка — дискретная переменная: окрашиваем ставки разными пастельными оттенками.
+            rate_palette = ["#C9CDD2", "#F3D98B", "#E9A6BF", "#9CCDB5", "#D8C6E8", "#F2C6A8"]
+            rate_labels = sorted(pd.to_numeric(business["Ставка, %"], errors="coerce").dropna().unique().tolist())
+            rate_color_map = {str(rate): rate_palette[i % len(rate_palette)] for i, rate in enumerate(rate_labels)}
+            business["Ставка"] = pd.to_numeric(business["Ставка, %"], errors="coerce").map(lambda v: str(v) if pd.notna(v) else "—")
             fig = px.bar(
                 business, x="Маржа банка, ₽", y="Категория",
-                color="Ставка, %", orientation="h",
+                color="Ставка", orientation="h",
                 title="Банковская маржа по категории и ставке",
-                color_discrete_sequence=PASTEL_SEQUENCE,
+                color_discrete_map=rate_color_map,
             )
             st.plotly_chart(pastel(fig), width="stretch")
 

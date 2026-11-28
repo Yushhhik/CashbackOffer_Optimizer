@@ -83,7 +83,7 @@ uplift_by_segment = (
     .agg(['mean', 'count'])
     .unstack()
 )
-uplift_by_segment.columns = ['control_avg', 'control_n', 'treatment_avg', 'treatment_n']
+uplift_by_segment.columns = ['control_avg', 'treatment_avg', 'control_n', 'treatment_n']
 uplift_by_segment['uplift_abs'] = uplift_by_segment['treatment_avg'] - uplift_by_segment['control_avg']
 uplift_by_segment['uplift_pct'] = uplift_by_segment['uplift_abs'] / uplift_by_segment['control_avg'] * 100
 
@@ -148,9 +148,16 @@ plt.close()
 
 uplift_by_cat.to_csv(OUTPUT_DIR / 'uplift_by_category.csv', sep=';', index=False)
 uplift_by_rate.to_csv(OUTPUT_DIR / 'uplift_by_rate.csv', sep=';', index=False)
-uplift_by_segment.to_csv(OUTPUT_DIR / 'uplift_by_segment.csv', sep=';', index=False)
+uplift_by_segment.reset_index().to_csv(
+    OUTPUT_DIR / 'uplift_by_segment.csv',
+    sep=';',
+    index=False
+)
 
-cols_econ = ['name', 'control_avg', 'treatment_avg', 'uplift_abs', 'avg_rate', 'cashback_cost', 'bank_profit', 'roi']
+cols_econ = [
+    'name', 'control_avg', 'treatment_avg', 'uplift_abs',
+    'avg_rate', 'cashback_cost', 'bank_profit', 'roi'
+]
 uplift_by_cat[cols_econ].to_csv(OUTPUT_DIR / 'economics_by_category.csv', sep=';', index=False)
 
 print(f"Топ-3 по ROI: {', '.join(uplift_by_cat.head(3)['name'])}")
