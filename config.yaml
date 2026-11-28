@@ -1,4 +1,3 @@
-
 paths:
   raw_dir: data/raw
   processed_dir: data/processed
@@ -50,3 +49,35 @@ response:
 
 optimizer:
   safety_margin: 0.02
+  cashback_weight: 0.7
+
+pipeline:
+  default_strategy: balanced
+  model_file: uplift_final.parquet
+  score_weight: 0.7
+  random_state: 42
+  min_segment_size: 20
+
+  strategies:
+    balanced:
+      segmentation: bank
+      cashback_weight: 0.80
+
+    bank_score:
+      segmentation: bank
+      cashback_weight: 0.70
+
+    uplift_balanced:
+      segmentation: uplift_score
+      n_clusters: 8
+      cashback_weight: 0.75
+
+    max_score:
+      segmentation: uplift_score
+      n_clusters: 10
+      cashback_weight: 0.70
+
+    max_profit:
+      segmentation: uplift_score
+      n_clusters: 10
+      cashback_weight: 1.00
