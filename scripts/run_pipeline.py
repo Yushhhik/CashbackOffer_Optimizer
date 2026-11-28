@@ -31,7 +31,7 @@ def main():
 
     parser.add_argument(
         "--strategy",
-        choices=["balanced", "bank_score"],
+        choices=["balanced", "bank_score", "uplift_balanced", "max_score", "max_profit"],
         default=None
     )
 
@@ -42,11 +42,6 @@ def main():
     strategy = args.strategy or cfg.require(
         "pipeline.default_strategy"
     )
-
-    if strategy not in ["balanced", "bank_score"]:
-        raise ValueError(
-            "Эта стратегия пока не подключена к pipeline"
-        )
 
     weight = float(
         cfg.require(
@@ -78,16 +73,21 @@ def main():
             "Запустите pipeline в режиме full."
         )
 
+    run("-m", "scripts.build_final_segments", "--strategy", strategy)
+    assignment = f"final_segments/{strategy}.parquet"
+
     run(
         "-m",
         "scripts.generate_submission",
         "--model",
         model_file,
         "--cashback-weight",
-        str(weight)
+        str(weight),
+        "--assignment",
+        assignment
     )
 
-    run("-m", "scripts.validate_submission")
+    run("-m", "scripts.validate_submission", "--assignment", assignment)
 
     run(
         "scripts/check_submission.py",
@@ -144,6 +144,13 @@ def main():
         f"{report['expected_score']:,.2f} руб."
     )
 
+    archive = cfg.out_path("submission_file").parent / "strategies" / strategy
+    archive.mkdir(parents=True, exist_ok=True)
+    import shutil
+    shutil.copy2(cfg.out_path("submission_file"), archive / "submission.csv")
+    shutil.copy2(cfg.out_path("report_file"), archive / "report.json")
+    shutil.copy2(cfg.processed_dir() / assignment, archive / "assignment.parquet")
+    print("Результаты стратегии:", archive)
     print("\nPipeline успешно завершён")
 
 

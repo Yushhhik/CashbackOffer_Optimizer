@@ -49,6 +49,7 @@ def main(argv=None) -> int:
         default=None
     )
 
+    parser.add_argument("--assignment", default=None)
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -65,6 +66,13 @@ def main(argv=None) -> int:
 
     base = read_table(processed, "monthly_base")
     eligibility = read_table(processed, "eligibility")
+    if args.assignment:
+        assignment = pd.read_parquet(processed / args.assignment)
+        if (assignment["user_id"].duplicated().any()
+                or assignment[["user_id", "segment"]].isna().any().any()
+                or set(assignment["user_id"]) != set(eligibility["user_id"])):
+            raise ValueError("Некорректная сегментация клиентов")
+        eligibility = assignment[["user_id", "segment"]].copy()
     categories = read_table(processed, "categories")
     uplift = pd.read_parquet(processed / args.model)
 
@@ -256,6 +264,7 @@ def main(argv=None) -> int:
 
     report = {
         "model": args.model,
+        "assignment": args.assignment or "eligibility.parquet",
         "cashback_weight": cashback_weight,
         "score_weight": score_weight,
         "submission_file": str(output_path),

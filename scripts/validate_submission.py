@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -34,6 +33,7 @@ def main(argv=None) -> int:
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--file", default=None)
 
+    parser.add_argument("--assignment", default=None)
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -63,6 +63,13 @@ def main(argv=None) -> int:
 
     base = read_table(processed, "monthly_base")
     eligibility = read_table(processed, "eligibility")
+    if args.assignment:
+        assignment = pd.read_parquet(processed / args.assignment)
+        if (assignment["user_id"].duplicated().any()
+                or assignment[["user_id", "segment"]].isna().any().any()
+                or set(assignment["user_id"]) != set(eligibility["user_id"])):
+            raise ValueError("Некорректная сегментация клиентов")
+        eligibility = assignment[["user_id", "segment"]].copy()
     categories = read_table(processed, "categories")
 
     rates = tuple(
